@@ -34,13 +34,20 @@ function loadAgeMode(){try{const v=gameStorage.getItem("wspa_age_mode");return(v
 function saveAgeMode(v){try{gameStorage.setItem("wspa_age_mode",v);}catch(e){}}
 function loadHighScores(){try{return JSON.parse(gameStorage.getItem("wspa_highscores")||"[]");}catch(e){return[];}}
 function saveHighScores(a){try{gameStorage.setItem("wspa_highscores",JSON.stringify(a));}catch(e){}}
-function recordHighScore(name,points){
+function recordHighScore(name,points,prev){
   const list=loadHighScores();
+  // If this same run was already recorded (exit/win/lose), replace that entry instead of adding a duplicate.
+  if(prev){const i=list.findIndex(x=>x.name===prev.name&&x.points===prev.points);if(i>=0)list.splice(i,1);}
   list.push({name:(name||"DIRECTOR").toUpperCase().slice(0,14),points:Math.max(0,Math.floor(points||0))});
   list.sort((a,b)=>b.points-a.points);
   const top10=list.slice(0,10);
   saveHighScores(top10);
   return top10;
+}
+
+// Wipes all progress (bank, unlocks, wins/endings, achievements, leaderboard) back to a fresh install.
+function resetAllProgress(){
+  ["wspa_bank","wspa_owned","wspa_codex","wspa_hot_unlocked","wspa_achievements","wspa_endings","wspa_aeros_sent","wspa_silphana_prospect_ready","wspa_ad_progress","wspa_ad_pending","wspa_highscores"].forEach(k=>{try{gameStorage.removeItem(k);}catch(e){}});
 }
 
 // ─── ACHIEVEMENTS ─────────────────────────────────────────────────────────────
