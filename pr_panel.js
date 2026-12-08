@@ -3,6 +3,16 @@
 // App() owns all state and timers; this component only renders and calls back.
 const e_=React.createElement;
 
+// Text that shrinks to fit its box (re-fits on text change and on resize/rotation).
+// Uses an inline !important size so it also wins over the stylesheet's trimmed PR font sizes.
+function AutoFitText({text,className,minPx=9,maxPx=16}){
+  const ref=React.useRef(null);
+  const fit=React.useCallback(()=>{const el=ref.current;if(!el)return;let size=maxPx;el.style.setProperty("font-size",size+"px","important");while(size>minPx&&el.scrollHeight>el.clientHeight+1){size-=1;el.style.setProperty("font-size",size+"px","important");}},[maxPx,minPx]);
+  React.useLayoutEffect(()=>{fit();},[text,fit]);
+  React.useEffect(()=>{const el=ref.current;if(!el)return;let ro=null;if(typeof ResizeObserver!=="undefined"){ro=new ResizeObserver(()=>fit());ro.observe(el);}window.addEventListener("resize",fit);return()=>{if(ro)ro.disconnect();window.removeEventListener("resize",fit);};},[fit]);
+  return e_("div",{ref,className},text);
+}
+
 function FavorMeter({label,value,tiers,effectText}){
   const t=_favorTier(tiers,value);
   const shown=favorDisplay(value);
@@ -57,7 +67,7 @@ function PrInbox(p){
     e_("div",{className:"pr-portrait"},e_("img",{src:spk.portrait,alt:spk.name,onError:x=>{x.target.style.display="none";}})),
     e_("div",{className:"pr-content"},
       e_("div",{className:"pr-speaker-name"},spk.name),
-      e_("div",{className:"pr-commentary"},ev.text),
+      e_(AutoFitText,{className:"pr-commentary",text:ev.text}),
       e_("div",{className:"pr-controls"},controls)
     )
   );
