@@ -33,7 +33,9 @@ function FavorMeter({label,value,tiers,effectText}){
 function PrInbox(p){
   const ev=p.prEvent;
   if(!ev)return e_("div",{className:"pr-idle"},"◈ PUBLIC RELATIONS — awaiting updates from the field.");
-  const spk=ev.speaker==="john"?{name:"John",portrait:"portraits/John.jpg"}:
+  const veteranSpeaker=ev.type==="veteran_pr"&&VETERAN_PR_SPEAKERS[ev.character];
+  const spk=veteranSpeaker?{name:ev.speaker,portrait:ev.portrait||veteranSpeaker.portrait}:
+    ev.speaker==="john"?{name:"John",portrait:"portraits/John.jpg"}:
     (eraSwap(ev.speaker,p.ageMode)||TUTORIAL_CHARACTERS[ev.speaker]||{name:"WSPA",portrait:""});
   const secsLeft=ev.deadlineTick!=null?Math.max(0,ev.deadlineTick-p.tick):null;
   let controls;
@@ -78,9 +80,9 @@ function PrReputation(p){
     e_(FavorMeter,{label:"GENERAL PUBLIC",value:p.publicFavor,tiers:PUBLIC_FAVOR_TIERS,
       effectText:t=>t.pointsMult===1?"No effect on mission points.":`Mission points ${t.pointsMult>1?"+":""}${Math.round((t.pointsMult-1)*100)}%`}),
     e_(FavorMeter,{label:"THE HEROES",value:p.heroFavor,tiers:HERO_FAVOR_TIERS,
-      effectText:t=>(t.pointsMult===1?"No effect on mission points.":`Mission points ${t.pointsMult>1?"+":""}${Math.round((t.pointsMult-1)*100)}%`)+
+      effectText:t=>`Mission success ${t.min<=10?"−10%":t.min<=30?"−4%":t.min<=60?"±0%":t.min<=90?"+4%":"+10%"}`+
         (t.priceMult===1?"":` · Recruit prices ${t.priceMult>1?"+":""}${Math.round((t.priceMult-1)*100)}%`)}),
-    e_("div",{className:"rep-total"},`Combined mission points modifier: ×${favorPointsMultiplier(p.publicFavor,p.heroFavor).toFixed(2)}`)
+    e_("div",{className:"rep-total"},`Public favor mission points modifier: ×${favorPointsMultiplier(p.publicFavor,p.heroFavor).toFixed(2)}`)
   );
 }
 
