@@ -27,7 +27,6 @@ function effStats(hero,rom,dis){
   if(hero._conductorBonus)maxHP+=15;
   let regenSec=hero.regenSec;
   if(rom){Object.keys(rom).forEach(k=>{const ids=k.split(",").map(Number);if(ids.includes(hero.id)){power*=1.1;maxHP=Math.round(maxHP*1.1);regenSec=Math.max(1,Math.floor(regenSec/2));}});}
-  if(dis&&dis[hero.id]?.length>0)power*=0.85;
   return{power,maxHP,regenSec};
 }
 
@@ -138,6 +137,13 @@ function heroSpecialsAdjustment(heroes,threat,rom,dis){
   const euroLocs=["Europe","Italy","France","Germany","Belgium","Monaco","Switzerland","Austria","Romania","Transylvania","Scotland","Ireland","Iceland"];
   if(heroes.some(h=>h.title==="Golgotha")&&euroLocs.some(e=>threat.loc?.includes(e)))adj+=1.5;
   if(threat.dinoParkEffect&&heroes.some(h=>h.title==="Dinosia"))adj+=30;
+  if(heroes.some(h=>h.title==="Cassonik"&&h.career==="veteran"))adj+=5;
+  let disdainingPairs=0;
+  for(let i=0;i<heroes.length;i++)for(let j=i+1;j<heroes.length;j++){
+    const a=heroes[i],b=heroes[j];
+    if((dis&&dis[a.id]?.includes(b.id))||(dis&&dis[b.id]?.includes(a.id)))disdainingPairs++;
+  }
+  adj-=disdainingPairs*5;
   if(threat.isTeamUp&&threat.teamUpPower){
     const powers=decoratedPowers(heroes,rom,dis,threat);
     const heroPowerAvg=powers.reduce((a,b)=>a+b,0)/Math.max(1,powers.length);
@@ -147,15 +153,16 @@ function heroSpecialsAdjustment(heroes,threat,rom,dis){
   return adj;
 }
 // Returns 0–1, the actual probability rollMission uses to resolve the dice roll.
-function missionSuccessChance01(heroes,threat,rom,dis){
+function missionSuccessChance01(heroes,threat,rom,dis,heroFavor=50){
   const finalScore=missionFinalScore(heroes,rom,dis,threat);
   const mult=THREAT_SUCCESS_MULT[threat.priority]??3.5;
   let pct=finalScore*mult;
   pct+=heroSpecialsAdjustment(heroes,threat,rom,dis);
+  pct+=(Math.max(0,Math.min(100,heroFavor))-50)*0.2;
   return Math.max(0,Math.min(100,pct))/100;
 }
 
-function rollMission(heroes,threat,rom,dis){
+function rollMission(heroes,threat,rom,dis,heroFavor=50){
   // ── TUTORIAL: scripted missions are always a guaranteed win ──
   if(threat.tutorialGuaranteed)return"success";
   // ── HERO vs HERO: ratio-based equation (unchanged) ──
@@ -196,12 +203,13 @@ function rollMission(heroes,threat,rom,dis){
   if(heroes.some(h=>h.title==="The Sportsman"&&Math.random()<0.05)&&!["red","purple"].includes(threat.priority))return"success";
   if(heroes.some(h=>h.critChance&&h.title!=="The Sportsman"&&Math.random()<h.critChance)&&!["red","purple"].includes(threat.priority))return"success";
 
-  const pct=missionSuccessChance01(heroes,threat,rom,dis);
+  const pct=missionSuccessChance01(heroes,threat,rom,dis,heroFavor);
   return Math.random()<pct?"success":"failure";
 }
 
 function calcDmgRaw(outcome,hero,threat,allDeployed){
   const allHeroes=allDeployed||[hero];
+  if(threat&&threat.noDamage)return{health:0};
 
   if(threat&&threat.leavesAt1HP){
     return{health:Math.max(0,hero.currentHP-1)};
@@ -370,7 +378,7 @@ const WIN1=500,WIN2=1000,VILLAIN_TEAM_SCORE=120;
 // team's actual odds — the only thing it doesn't reflect is the hidden
 // crit-chance "success saves" (Sportsman, hero crits), which are meant to feel
 // like lucky rescues, not a number the player plans around.
-function computeMissionSuccessPercent(heroes,threat,rom,dis){
+function computeMissionSuccessPercent(heroes,threat,rom,dis,heroFavor=50){
   if(!heroes||heroes.length===0||!threat)return 0;
 
   // ── TUTORIAL: scripted missions are always a guaranteed win ──
@@ -404,7 +412,7 @@ function computeMissionSuccessPercent(heroes,threat,rom,dis){
   // El Infinite under-5 fight — matches the 25% success chance rollMission actually rolls.
   if(heroes.some(h=>h.title==="El Infinite")&&heroes.length<5)return 25;
 
-  return Math.round(missionSuccessChance01(heroes,threat,rom,dis)*100);
+  return Math.round(missionSuccessChance01(heroes,threat,rom,dis,heroFavor)*100);
 }
 
 // ── WIN TIERS: Easy (250) / Normal (500) / Legendary (1000) ──────────────────
