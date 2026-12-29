@@ -13,7 +13,7 @@ function heroFavorTier(v){return _favorTier(HERO_FAVOR_TIERS,v);}
 
 // Combined multiplier applied to mission points: public × hero (they stack multiplicatively).
 function favorPointsMultiplier(publicFavor,heroFavor){
-  return publicFavorTier(publicFavor).pointsMult*heroFavorTier(heroFavor).pointsMult;
+  return publicFavorTier(publicFavor).pointsMult;
 }
 // Signed favor change for finishing a mission: + on success, − on failure.
 function missionFavorDelta(priority,outcome){
@@ -28,7 +28,7 @@ function recruitPrice(title,heroFavor){
 
 // Heroes unlocked through gameplay (excludes Heroes-of-Tomorrow-locked heroes). Derived, not hardcoded.
 function getRecruitableHeroes(){
-  return ALL_HERO_DEFS.filter(h=>h.gameLocked&&!h.hotLocked);
+  return ALL_HERO_DEFS.filter(h=>h.gameLocked&&!h.hotLocked&&!h.isJohn);
 }
 
 // Name + portrait for a Modern-age PR speaker in the given era.
