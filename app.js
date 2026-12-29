@@ -2664,7 +2664,7 @@ function App(){
         specialBriefing.portrait&&React.createElement("img",{src:specialBriefing.portrait,alt:confUnlocked,style:{width:"100%",maxWidth:360,borderRadius:4,border:"1px solid var(--text3)",display:"block",marginBottom:16}}),
         specialBriefing.text&&React.createElement("div",{style:{whiteSpace:"pre-wrap",lineHeight:1.8,color:"var(--text2)"}},specialBriefing.text),
         specialBriefing.entries&&specialBriefing.entries.map((entry,i)=>React.createElement("div",{key:i,style:{display:"grid",gridTemplateColumns:"70px 1fr",gap:12,borderBottom:"1px solid #333",padding:"10px 0",lineHeight:1.6}},React.createElement("b",{style:{color:"var(--gold)"}},entry[0]),React.createElement("span",{style:{color:"var(--text2)"}},entry[1]))),
-        specialBriefing.messages&&specialBriefing.messages.map((entry,i)=>React.createElement("div",{key:i,style:{display:"grid",gridTemplateColumns:"110px 1fr",gap:12,borderBottom:"1px solid #333",padding:"10px 0",lineHeight:1.6}},React.createElement("b",{style:{color:"var(--gold)"}},entry.speaker),React.createElement("span",{style:{color:"var(--text2)"}},entry.text))));
+        specialBriefing.messages&&specialBriefing.messages.map((entry,i)=>React.createElement("div",{key:i,style:{display:"grid",gridTemplateColumns:"110px 1fr",gap:12,borderBottom:"1px solid #333",padding:"10px 0",lineHeight:1.6}},React.createElement("b",{style:{color:"var(--gold)"}},entry.speaker),React.createElement("span",{style:{color:"var(--text2)"}},entry.text)))));
 
     // ── KRONOS / TYPHON / MANIAC: shared briefing layout ──
     const briefing=CONFIDENTIAL_BRIEFINGS[confUnlocked];
