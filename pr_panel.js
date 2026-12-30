@@ -41,7 +41,7 @@ function PrInbox(p){
   let controls;
   if(ev.type==="tutorial"){
     controls=ev.showBtn?e_("button",{className:"pr-option-btn",onClick:p.onTutorialContinue},ev.finalBtn?"◈ FINISH TUTORIAL":"CONTINUE ▶")
-      :e_("div",{className:"pr-timer-note"},"◈ Waiting on you, Director...");
+      :e_(WaitingDirectorNote);
   }else if(ev.type==="franco"&&ev.francoType==="top5"){
     controls=e_(React.Fragment,null,
       e_("div",{className:"pr-timer-note"},p.francoRankPicks.length?`Picked: ${p.francoRankPicks.map((x,i)=>`${i+1}. ${x}`).join(" · ")}`:"Pick your top 5, in order."),
@@ -125,4 +125,20 @@ function PrPanel(p){
       e_(PrInbox,p)
     )
   );
+}
+
+// Adapt the tutorial waiting message to its available width.
+function WaitingDirectorNote(){
+  const ref=React.useRef(null);
+  const [width,setWidth]=React.useState(220);
+  React.useLayoutEffect(()=>{
+    const el=ref.current;if(!el)return;
+    const update=()=>setWidth(el.getBoundingClientRect().width);
+    update();
+    const observer=typeof ResizeObserver!=="undefined"?new ResizeObserver(update):null;
+    if(observer)observer.observe(el);
+    window.addEventListener("resize",update);
+    return()=>{if(observer)observer.disconnect();window.removeEventListener("resize",update);};
+  },[]);
+  return React.createElement("div",{ref,className:"pr-timer-note",style:{minWidth:0}},width>=170?"◈ Waiting on you, Director...":width>=100?"◈ Waiting, Director...":"◈ Waiting...");
 }
