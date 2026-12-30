@@ -250,6 +250,18 @@ function App(){
   const [confUnlocked,setConfUnlocked]=useState(null);
 
   const [screen,setScreen]=useState("menu");
+  const [otherStep,setOtherStep]=useState(0);
+  const [otherImage,setOtherImage]=useState(0);
+  useEffect(()=>{
+    if(screen!=="otherworldly")return;
+    const timer=setInterval(()=>setOtherImage(i=>(i+1)%OTHERWORLDLY_IMAGES.length),10000);
+    return()=>clearInterval(timer);
+  },[screen]);
+
+  // Swap the looping track whenever the screen category changes (module-level
+  // bgMusic singleton — see trackForScreen/setBgTrack near the top of the file).
+  useEffect(()=>{setBgTrack(screen);},[screen]);
+
 
   // Swap the looping track whenever the screen category changes (module-level
   // bgMusic singleton — see trackForScreen/setBgTrack near the top of the file).
@@ -328,7 +340,7 @@ function App(){
   const tickerQueue=useRef([]);
   const tickerBusy=useRef(false);
   const TICKER_DURATION=32000;
-  const [johnOffworldTimer,setJohnOffworldTimer]=useState(0);
+  const johnOffRef=useRef(0);
   // Hospital: set of hero IDs currently in the medical bay (up to 5, 7x regen)
   const [hospitalIds,setHospitalIds]=useState([]);
   const hospitalRef=useRef([]);hospitalRef.current=hospitalIds;
@@ -367,7 +379,6 @@ function App(){
   const hotUnlockedRef=useRef(hotUnlocked);hotUnlockedRef.current=hotUnlocked;
   const silphanaProspectReadyRef=useRef(silphanaProspectReady);silphanaProspectReadyRef.current=silphanaProspectReady;
   const tqRef=useRef(threatQueue);tqRef.current=threatQueue;
-  const johnOffRef=useRef(johnOffworldTimer);johnOffRef.current=johnOffworldTimer;
   const achievementsRef=useRef(achievements);achievementsRef.current=achievements;
   const endingsRef=useRef(endings);endingsRef.current=endings;
 
@@ -534,9 +545,16 @@ function App(){
     if(def)setLog(`◈ ENDING UNLOCKED: ${def.title}`);
   }
 
+  useEffect(()=>{
+    if(ACHIEVEMENT_DEFS.filter(a=>a.key!=="super_easter_egg").every(a=>achievements.includes(a.key))){
+      unlockAchievement("super_easter_egg");
+      unlockEnding("otherworldly");
+    }
+  },[achievements]);
+
   function tryConfPass(){
     const p=confPassInput.trim().toUpperCase();
-    if(p==="WSPA"||CONFIDENTIAL_BRIEFINGS[p]){setConfUnlocked(p);setConfError(false);}
+    if(p==="WSPA"||CONFIDENTIAL_BRIEFINGS[p]){if(p==="WSPA")unlockAchievement("access_granted");setConfUnlocked(p);setConfError(false);}
     else setConfError(true);
   }
 
@@ -803,7 +821,7 @@ function App(){
   // Modern-age characters (John, Aeros, Silphana, Nichols, the tutorial, several achievements)
   // are not yet guaranteed safe here — they still reference Modern-only titles directly.
   function eraHeroPool(era=ageMode){
-    if(era==="golden")return[...GOLDEN_AGE_DEFS,IRON_LEGEND_DEF];
+    if(era==="golden")return[...GOLDEN_AGE_DEFS,IRON_LEGEND_DEF,...ALL_HERO_DEFS.filter(h=>GOLDEN_AGE_CROSSOVER.includes(h.title))];
     if(era==="silver")return[...SILVER_AGE_DEFS,IRON_LEGEND_DEF,...ALL_HERO_DEFS.filter(h=>SILVER_AGE_CROSSOVER.includes(h.title))];
     return ALL_HERO_DEFS;
   }
@@ -866,7 +884,7 @@ function App(){
     setThreatQueue(shuffled.slice(4));
     setDepMap({});setRom({});setDis({13:[50]});setModal(null);setDepModal(null);setPicked([]);
     setScore(0);setSelThreat(null);setGameOver(null);setGameOverReason("");
-    setJohnOffworldTimer(0);
+    johnOffRef.current=0;
     rogueCouncilDeaths.current=0;
     suicideMissionCount.current=0;
     setSuicideDisplayCount(0);
@@ -911,7 +929,7 @@ function App(){
     setThreats([]);setThreatQueue([]);
     setDepMap({});setRom({});setDis({});setModal(null);setDepModal(null);setPicked([]);
     setScore(0);setSelThreat(null);setGameOver(null);setGameOverReason("");
-    setJohnOffworldTimer(0);
+    johnOffRef.current=0;
     rogueCouncilDeaths.current=0;suicideMissionCount.current=0;setSuicideDisplayCount(0);
     cassonikWarnedRef.current=false;affectedHeroTitles.current=[];setRogueCouncilTriggered(false);
     setHospitalIds([]);
@@ -1092,12 +1110,23 @@ function App(){
         });
       });
 
-      // ── JOHN OFFWORLD CYCLE (every 120s away, 120s gone, returns at 90% HP) ──
+      // ── JOHN OFFWORLD CYCLE (180s active, 240s away, returns at 90% HP) ──
+      const johnCycleHero=hRef.current.find(h=>h.isJohn&&!h.ckGrief&&!["gameLocked","shopLocked","kia","rogue","bonding"].includes(h.status));
+      let newTimer=-1;
+      if(johnCycleHero){
+        const elapsed=johnOffRef.current;
+        if(johnCycleHero.status==="offworld"){
+          newTimer=Math.max(180,elapsed)+1;
+          johnOffRef.current=newTimer;
+        }else if(elapsed<180){
+          newTimer=elapsed+1;
+          johnOffRef.current=newTimer;
+        }
+      }
       setHeroes(prev=>{
+        if(newTimer<0)return prev;
         const john=prev.find(h=>h.isJohn&&h.status!=="gameLocked"&&h.status!=="kia");
         if(!john)return prev;
-        const newTimer=(johnOffRef.current||0)+1;
-        setJohnOffworldTimer(newTimer);
         if(newTimer===180){
           // John should go offworld — if deployed, queue it for after the mission
           if(john.status==="deployed"){
@@ -1117,10 +1146,10 @@ function App(){
           // John returns at 90% HP — unless he is grieving CK's death
           if(john.ckGrief){
             // He never comes back
-            setJohnOffworldTimer(420); // hold timer here permanently
+            johnOffRef.current=420; // hold timer here permanently
             return prev;
           }
-          setJohnOffworldTimer(0);
+          johnOffRef.current=0;
           const{maxHP}=effStats(john,romRef.current,disRef.current);
           const returnHP=Math.round(maxHP*0.9);
           // Check if an active rogue situation is waiting for John
@@ -2157,6 +2186,13 @@ function App(){
     )
   );
 
+  if(screen==="otherworldly")return React.createElement("div",{style:{position:"relative",minHeight:"100vh",backgroundColor:"#080a19",backgroundImage:`linear-gradient(0deg,rgba(0,0,0,.8),transparent 65%),url("${OTHERWORLDLY_IMAGES[otherImage]}")`,backgroundSize:"cover",backgroundPosition:"center",display:"flex",flexDirection:"column",justifyContent:"flex-end",padding:24,boxSizing:"border-box"}},
+    otherStep<OTHERWORLDLY_DIALOGUE.length?React.createElement("div",{style:{display:"flex",gap:16,alignItems:"center",background:"rgba(0,0,0,.78)",padding:16,borderRadius:8,color:"#fff",maxWidth:850,margin:"0 auto",width:"100%",boxSizing:"border-box"}},
+      React.createElement("img",{src:ALL_HERO_DEFS.find(h=>h.isJohn)?.portrait,alt:"John",style:{width:90,maxWidth:"22%",borderRadius:4}}),
+      React.createElement("div",{style:{flex:1,lineHeight:1.6}},React.createElement("strong",null,"John"),React.createElement("div",null,OTHERWORLDLY_DIALOGUE[otherStep]),React.createElement("button",{className:"mbtn",onClick:()=>setOtherStep(i=>i+1)},"CONTINUE ▶"))
+    ):React.createElement("button",{className:"mbtn",style:{alignSelf:"center",background:"#a51d27",color:"white"},onClick:()=>setScreen("hq")},"John, take me back")
+  );
+
   // ── ENDINGS ──
   if(screen==="endings")return React.createElement("div",{className:"full-panel"},
     React.createElement("div",{className:"full-panel-header"},
@@ -2174,7 +2210,8 @@ function App(){
               React.createElement("div",{className:"hq-file-icon",style:{color:"var(--text3)"}},"▢"),
             React.createElement("div",{className:"hq-file-info"},
               React.createElement("div",{className:"hq-file-label",style:{color:done?"var(--gold)":"var(--text2)"}},done?e.title:"??? — LOCKED"),
-              React.createElement("div",{className:"hq-file-desc"},done?e.text:e.trigger)
+              React.createElement("div",{className:"hq-file-desc"},done?e.text:e.trigger),
+              done&&e.key==="otherworldly"&&React.createElement("button",{className:"mbtn",style:{background:"#a51d27",color:"white",marginTop:8},onClick:()=>{setOtherStep(0);setOtherImage(0);setScreen("otherworldly");}},"🔴 ...")
             )
           );
         })
@@ -2330,7 +2367,7 @@ function App(){
       React.createElement("div",{style:{fontSize:12,color:"var(--text3)",marginBottom:14,maxWidth:640}},"Build one named team from any heroes on the roster. This is a roleplay feature only — team members get no combat bonus for being on the team. In the Deploy Heroes screen during a mission, a button will let you deploy your team's presently-available members in one click."),
       React.createElement("div",{style:{display:"flex",gap:8,alignItems:"center",marginBottom:16,flexWrap:"wrap"}},
         React.createElement("div",{style:{fontSize:10,color:"var(--text2)",fontFamily:"var(--font-head)"}},"TEAM NAME:"),
-        React.createElement("input",{className:"menu-input",style:{width:220},value:team.name,onChange:e=>setTeamName(e.target.value),placeholder:"e.g. The Avengers"})
+        React.createElement("input",{className:"menu-input",style:{width:220},value:team.name,onChange:e=>setTeamName(e.target.value),placeholder:"e.g. The A Team"})
       ),
       React.createElement("div",{style:{fontFamily:"var(--font-head)",fontSize:11,color:"var(--purple)",letterSpacing:1,margin:"10px 0"}},`CURRENT ROSTER — ${team.members.length} MEMBER${team.members.length!==1?"S":""}`),
       React.createElement("div",{className:"shop-grid"},
@@ -2568,6 +2605,7 @@ function App(){
             ali.portrait&&React.createElement("img",{src:ali.portrait,alt:"Letter from Abbas Ali",style:{width:"100%",maxWidth:340,borderRadius:4,border:"1px solid var(--gold)",display:"block",margin:"0 auto 20px"},onError:e=>{e.target.style.display="none";}}),
             React.createElement("div",{style:{fontSize:14,color:"var(--gold)",fontStyle:"italic",marginBottom:16,lineHeight:1.8}},ali.salutation),
             ali.paragraphs.map((p,i)=>React.createElement("div",{key:i,style:{fontSize:13,color:"var(--text2)",lineHeight:1.9,whiteSpace:"pre-line",marginBottom:16}},p)),
+            ali.afterword&&React.createElement("div",{style:{borderTop:"1px solid var(--border)",paddingTop:20,marginTop:24,fontSize:13,color:"var(--text2)",lineHeight:1.9,whiteSpace:"pre-line"}},ali.afterword),
             React.createElement("div",{style:{fontSize:13,color:"var(--gold)",fontStyle:"italic",textAlign:"right",marginTop:24}},ali.signoff)
           )
         )
